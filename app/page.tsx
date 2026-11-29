@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { CATEGORY_META, categoryFor, cigarettesEquivalent } from "@/lib/aqi";
+import { useEffect, useRef, useState } from "react";
+import { CATEGORY_META, cigarettesEquivalent } from "@/lib/aqi";
 import type { AirSnapshot, ChatMessage, Plan, Profile } from "@/lib/types";
 import Globe from "./Globe";
+import ForecastChart from "./ForecastChart";
+import PlaceSearch, { type PlaceHit } from "./PlaceSearch";
+import ThemeToggle from "./ThemeToggle";
 import { COMMUTES, COOKING, HEATING, HOUSEHOLD, OUTDOOR } from "@/lib/validate";
 
 const DEFAULT_PROFILE: Profile = {
@@ -17,7 +20,13 @@ const DEFAULT_PROFILE: Profile = {
   language: "English",
 };
 
-const QUICK_CITIES = ["Delhi", "Lucknow", "Kolkata", "Mumbai", "Bengaluru"];
+const QUICK: PlaceHit[] = [
+  { name: "Delhi", region: "Delhi, India", label: "New Delhi, Delhi, India", lat: 28.6139, lon: 77.209, countryCode: "IN", population: 0, kind: "" },
+  { name: "Solan", region: "Himachal Pradesh, India", label: "Solan, Himachal Pradesh, India", lat: 30.9045, lon: 77.0967, countryCode: "IN", population: 0, kind: "" },
+  { name: "Lucknow", region: "Uttar Pradesh, India", label: "Lucknow, Uttar Pradesh, India", lat: 26.8467, lon: 80.9462, countryCode: "IN", population: 0, kind: "" },
+  { name: "Kolkata", region: "West Bengal, India", label: "Kolkata, West Bengal, India", lat: 22.5726, lon: 88.3639, countryCode: "IN", population: 0, kind: "" },
+  { name: "Mumbai", region: "Maharashtra, India", label: "Mumbai, Maharashtra, India", lat: 19.076, lon: 72.8777, countryCode: "IN", population: 0, kind: "" },
+];
 const hh = (iso: string) => iso.slice(11, 16);
 
 /** Minimal, safe markdown: **bold** and "* " bullets → React nodes (no HTML injection). */
@@ -29,7 +38,6 @@ function renderBold(text: string) {
 }
 
 export default function Home() {
-  const [city, setCity] = useState("");
   const [air, setAir] = useState<AirSnapshot | null>(null);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -58,11 +66,6 @@ export default function Home() {
     }
   }
 
-  function onSearch(e: FormEvent) {
-    e.preventDefault();
-    if (city.trim()) loadAir(`city=${encodeURIComponent(city.trim())}`);
-  }
-
   function useMyLocation() {
     if (!navigator.geolocation) return setError("Geolocation isn't supported in this browser.");
     setLoadingAir(true);
@@ -75,6 +78,9 @@ export default function Home() {
       { timeout: 10000 },
     );
   }
+
+  const pickPlace = (p: PlaceHit) =>
+    loadAir(`lat=${p.lat}&lon=${p.lon}&name=${encodeURIComponent(p.label)}`);
 
   async function generatePlan() {
     if (!air) return;
@@ -126,18 +132,21 @@ export default function Home() {
     }));
 
   const meta = air ? CATEGORY_META[air.current.category] : null;
-  const maxAqi = air ? Math.max(100, ...air.hourly.map((h) => h.aqi)) : 100;
-  const totalCo2 = plan ? plan.swaps.reduce((s, x) => s + (x.co2SavedKgPerWeek || 0), 0) : 0;
+  // expose the AQI colour to the whole page (hero glow, page wash, accents)
+  useEffect(() => {
+    document.documentElement.style.setProperty("--aqi", meta?.color ?? "#7f8ea3");
+  }, [meta?.color]);
+    const totalCo2 = plan ? plan.swaps.reduce((s, x) => s + (x.co2SavedKgPerWeek || 0), 0) : 0;
   const bestIndoor = plan ? Math.max(0, ...plan.indoorTips.map((t) => t.impactScore || 0)) : 0;
 
   return (
     <>
-      <header className="hero" style={{ ["--aqi" as string]: meta?.color ?? "#7f8ea3" }}>
+      <header className="hero">
         <Globe target={air ? { lat: air.lat, lon: air.lon } : null} accent={meta?.color ?? "#ffffff"} />
         <div className="wrap">
           <div className="topbar">
             <p className="brand">SaafHawa<em>साफ़ हवा</em></p>
-            <span className="live"><i aria-hidden="true" />Live · CPCB AQI</span>
+            <div className="topright"><span className="live"><i aria-hidden="true" />Live · CPCB AQI</span><ThemeToggle /></div>
           </div>
 
           {!air && (
@@ -146,29 +155,14 @@ export default function Home() {
             </h1>
           )}
 
-          <form className="search" onSubmit={onSearch} role="search">
-            <label htmlFor="city" className="skip">City</label>
-            <input
-              id="city"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Search a city — Delhi, Ludhiana, Patna…"
-              autoComplete="address-level2"
-              maxLength={80}
-            />
-            <button className="btn" type="submit" disabled={loadingAir || !city.trim()}>
-              {loadingAir ? "Locating…" : "Check air"}
-            </button>
-            <button className="btn ghost" type="button" onClick={useMyLocation} disabled={loadingAir} aria-label="Use my location">
-              ⌖ Near me
-            </button>
-          </form>
+          <PlaceSearch onPick={pickPlace} onNearMe={useMyLocation} busy={loadingAir} />
+          {loadingAir && <p className="loadingline" role="status">Fetching live air data…</p>}
 
           {!air && (
             <div className="quick" aria-label="Quick picks">
-              {QUICK_CITIES.map((c) => (
-                <button key={c} type="button" onClick={() => { setCity(c); loadAir(`city=${c}`); }}>
-                  {c}
+              {QUICK.map((c) => (
+                <button key={c.name} type="button" onClick={() => pickPlace(c)}>
+                  {c.name}
                 </button>
               ))}
             </div>
@@ -219,27 +213,7 @@ export default function Home() {
               {air.best && <>Cleanest: <b>{hh(air.best.start)}–{hh(air.best.end)}</b> (AQI ~{air.best.avgAqi}). </>}
               {air.worst && <>Worst: <b>{hh(air.worst.start)}–{hh(air.worst.end)}</b> (AQI ~{air.worst.avgAqi}).</>}
             </p>
-            <div className="chart" role="img" aria-label={`Hourly AQI forecast from ${air.hourly[0]?.aqi} to ${air.hourly.at(-1)?.aqi}`}>
-              {air.hourly.map((h, i) => {
-                const isBest = air.best && h.time >= air.best.start && h.time <= air.best.end;
-                const isWorst = air.worst && h.time >= air.worst.start && h.time <= air.worst.end;
-                return (
-                  <div
-                    key={h.time}
-                    className={`bar${isBest ? " best" : ""}${isWorst ? " worst" : ""}`}
-                    style={{ height: `${(h.aqi / maxAqi) * 100}%`, background: CATEGORY_META[categoryFor(h.aqi)].color, animationDelay: `${i * 18}ms` }}
-                    title={`${hh(h.time)} — AQI ${h.aqi}`}
-                  />
-                );
-              })}
-            </div>
-            <div className="ticks" aria-hidden="true">
-              {air.hourly.map((h, i) => <span key={h.time} className="n">{i % 3 === 0 ? hh(h.time) : ""}</span>)}
-            </div>
-            <div className="legend">
-              <span><i style={{ background: "var(--good)" }} />Cleanest window</span>
-              <span><i style={{ background: "var(--avoid)" }} />Worst window</span>
-            </div>
+            <ForecastChart hours={air.hourly} best={air.best} worst={air.worst} nowAqi={air.current.aqi} />
           </section>
         )}
 

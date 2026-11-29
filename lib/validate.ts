@@ -68,7 +68,7 @@ export function sanitizeMessages(raw: any): ChatMessage[] {
 }
 
 export function sanitizeCity(raw: unknown): string {
-  return clip(raw, 80);
+  return clip(raw, 120);
 }
 
 export function validCoords(lat: unknown, lon: unknown): boolean {

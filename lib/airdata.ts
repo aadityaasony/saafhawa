@@ -13,13 +13,48 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-export async function geocode(city: string): Promise<{ name: string; lat: number; lon: number } | null> {
-  const url = `${GEO_URL}?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+export interface PlaceHit {
+  name: string; // "Solan"
+  region: string; // "Himachal Pradesh, India"
+  label: string; // full label
+  lat: number;
+  lon: number;
+  countryCode: string;
+  population: number;
+  kind: string; // feature code e.g. PPLA2
+}
+
+/** Up to `count` matching places; Indian results first, then by population. */
+export async function searchPlaces(q: string, count = 15): Promise<PlaceHit[]> {
+  const url = `${GEO_URL}?name=${encodeURIComponent(q)}&count=${Math.max(count, 20)}&language=en&format=json`;
   const data = await getJson(url);
-  const r = data?.results?.[0];
-  if (!r) return null;
-  const label = [r.name, r.admin1, r.country].filter(Boolean).join(", ");
-  return { name: label, lat: r.latitude, lon: r.longitude };
+  const hits: PlaceHit[] = (data?.results ?? []).map((r: any) => {
+    const region = [r.admin2 && r.admin2 !== r.name ? r.admin2 : null, r.admin1, r.country].filter(Boolean).join(", ");
+    return {
+      name: r.name,
+      region,
+      label: [r.name, r.admin1, r.country].filter(Boolean).join(", "),
+      lat: r.latitude,
+      lon: r.longitude,
+      countryCode: r.country_code ?? "",
+      population: r.population ?? 0,
+      kind: r.feature_code ?? "",
+    };
+  });
+  return rankPlaces(hits).slice(0, count);
+}
+
+export function rankPlaces(hits: PlaceHit[]): PlaceHit[] {
+  return [...hits].sort((a, b) => {
+    const ai = a.countryCode === "IN" ? 0 : 1;
+    const bi = b.countryCode === "IN" ? 0 : 1;
+    return ai - bi || b.population - a.population;
+  });
+}
+
+export async function geocode(city: string): Promise<{ name: string; lat: number; lon: number } | null> {
+  const [best] = await searchPlaces(city, 1);
+  return best ? { name: best.label, lat: best.lat, lon: best.lon } : null;
 }
 
 export async function fetchAir(lat: number, lon: number, place: string): Promise<AirSnapshot> {

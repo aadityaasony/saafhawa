@@ -21,7 +21,8 @@ export async function GET(req: Request) {
     if (validCoords(lat, lon)) {
       const la = Number(lat);
       const lo = Number(lon);
-      return NextResponse.json(await fetchAir(la, lo, `Your location (${la.toFixed(2)}, ${lo.toFixed(2)})`));
+      const name = sanitizeCity(url.searchParams.get("name"));
+      return NextResponse.json(await fetchAir(la, lo, name || `Your location (${la.toFixed(2)}, ${lo.toFixed(2)})`));
     }
     return NextResponse.json({ error: "Provide a city or valid coordinates." }, { status: 400 });
   } catch {

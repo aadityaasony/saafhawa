@@ -51,3 +51,13 @@ describe("rule-based plan", () => {
   });
   it("warns sensitive households", () => expect(plan.healthAlerts.some((a) => a.includes("Sensitive"))).toBe(true));
 });
+
+import { rankPlaces } from "@/lib/airdata";
+describe("place ranking", () => {
+  it("puts Indian places first, then by population", () => {
+    const mk = (name: string, cc: string, pop: number) => ({ name, region: "", label: name, lat: 0, lon: 0, countryCode: cc, population: pop, kind: "" });
+    const r = rankPlaces([mk("Solana", "PH", 12000), mk("Solan", "IN", 39000), mk("Solano", "PH", 59000), mk("Solan", "PK", 0)]);
+    expect(r.map((x) => x.countryCode)).toEqual(["IN", "PH", "PH", "PK"]);
+    expect(r[1].name).toBe("Solano");
+  });
+});
