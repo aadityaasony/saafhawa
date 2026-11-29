@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { CATEGORY_META, categoryFor, cigarettesEquivalent } from "@/lib/aqi";
 import type { AirSnapshot, ChatMessage, Plan, Profile } from "@/lib/types";
+import Globe from "./Globe";
 import { COMMUTES, COOKING, HEATING, HOUSEHOLD, OUTDOOR } from "@/lib/validate";
 
 const DEFAULT_PROFILE: Profile = {
@@ -123,15 +124,19 @@ export default function Home() {
 
   return (
     <>
-      <header className="hero" style={{ ["--aqi" as string]: meta?.color ?? "#8aa0b8" }}>
-        <div className="haze" aria-hidden="true" />
+      <header className="hero" style={{ ["--aqi" as string]: meta?.color ?? "#7f8ea3" }}>
+        <Globe target={air ? { lat: air.lat, lon: air.lon } : null} accent={meta?.color ?? "#ffffff"} />
         <div className="wrap">
-          <div className="brand">
-            <h1>
-              SaafHawa <span>· साफ़ हवा</span>
-            </h1>
-            <span className="tag">Your clean-air coach for smog season</span>
+          <div className="topbar">
+            <p className="brand">SaafHawa<em>साफ़ हवा</em></p>
+            <span className="live"><i aria-hidden="true" />Live · CPCB AQI</span>
           </div>
+
+          {!air && (
+            <h1 className="headline">
+              Breathe smarter through <em>smog season.</em>
+            </h1>
+          )}
 
           <form className="search" onSubmit={onSearch} role="search">
             <label htmlFor="city" className="skip">City</label>
@@ -139,22 +144,22 @@ export default function Home() {
               id="city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="Enter your city — e.g. Delhi, Ludhiana, Patna"
+              placeholder="Search a city — Delhi, Ludhiana, Patna…"
               autoComplete="address-level2"
               maxLength={80}
             />
             <button className="btn" type="submit" disabled={loadingAir || !city.trim()}>
-              {loadingAir ? "Checking…" : "Check air"}
+              {loadingAir ? "Locating…" : "Check air"}
             </button>
-            <button className="btn ghost" type="button" onClick={useMyLocation} disabled={loadingAir}>
-              📍 Use my location
+            <button className="btn ghost" type="button" onClick={useMyLocation} disabled={loadingAir} aria-label="Use my location">
+              ⌖ Near me
             </button>
           </form>
 
           {!air && (
-            <div className="search" aria-label="Quick picks">
+            <div className="quick" aria-label="Quick picks">
               {QUICK_CITIES.map((c) => (
-                <button key={c} className="btn ghost" type="button" onClick={() => { setCity(c); loadAir(`city=${c}`); }}>
+                <button key={c} type="button" onClick={() => { setCity(c); loadAir(`city=${c}`); }}>
                   {c}
                 </button>
               ))}
@@ -163,24 +168,25 @@ export default function Home() {
 
           {air && meta && (
             <section className="reading" aria-live="polite">
+              <span className="label" style={{ color: "#ffffff99" }}>Now in</span>
+              <p className="place">{air.place}</p>
               <div className="big">
-                {air.current.aqi}
-                <small>India AQI (NAQI)</small>
-              </div>
-              <div>
-                <span className="cat">{air.current.category}</span>
-                <p className="place">{air.place}</p>
-                <div className="facts">
-                  <span>PM2.5 {air.current.pm25} µg/m³</span>
-                  <span>PM10 {air.current.pm10}</span>
-                  <span>NO₂ {air.current.no2}</span>
-                  {air.current.temperature !== null && <span>{air.current.temperature}°C</span>}
-                  {air.current.windSpeed !== null && <span>Wind {air.current.windSpeed} km/h</span>}
+                <span className="n">{air.current.aqi}</span>
+                <div>
+                  <span className="cat">{air.current.category}</span>
+                  <div className="scale">India AQI</div>
                 </div>
-                <p className="cig">
-                  Breathing this all day ≈ <b>{cigarettesEquivalent(air.current.pm25)}</b> cigarettes. {meta.health}
-                </p>
               </div>
+              <div className="stats">
+                <div><span className="label">PM2.5</span><span className="n">{air.current.pm25}</span><small>µg/m³</small></div>
+                <div><span className="label">PM10</span><span className="n">{air.current.pm10}</span><small>µg/m³</small></div>
+                <div><span className="label">NO₂</span><span className="n">{air.current.no2}</span><small>µg/m³</small></div>
+                {air.current.temperature !== null && <div><span className="label">Temp</span><span className="n">{air.current.temperature}°</span><small>C</small></div>}
+                {air.current.windSpeed !== null && <div><span className="label">Wind</span><span className="n">{air.current.windSpeed}</span><small>km/h</small></div>}
+              </div>
+              <p className="cig">
+                Breathing this all day ≈ <span className="n">{cigarettesEquivalent(air.current.pm25)}</span> cigarettes. {meta.health}
+              </p>
             </section>
           )}
         </div>
@@ -190,45 +196,48 @@ export default function Home() {
         {error && <div className="err" role="alert">{error}</div>}
 
         {!air && !loadingAir && (
-          <section className="card empty">
-            <b>How's the air where you are?</b>
-            Search your city to get live AQI, a 24-hour forecast, and an AI plan built around your family's routine.
+          <section className="card empty" aria-label="What SaafHawa does">
+            <div><span className="label">01 — Live</span><span className="n">24h</span><p>Hour-by-hour AQI forecast for your exact location.</p></div>
+            <div><span className="label">02 — Personal</span><span className="n">6</span><p>Lifestyle signals shape a plan built by Gemini.</p></div>
+            <div><span className="label">03 — Measurable</span><span className="n">kg CO₂</span><p>Every tip shows its impact on exposure and emissions.</p></div>
           </section>
         )}
 
         {air && (
           <section className="card" aria-labelledby="fc">
-            <h2 id="fc">Next 24 hours</h2>
+            <span className="label">Forecast</span>
+            <h2 id="fc">The next 24 hours</h2>
             <p className="sub">
               {air.best && <>Cleanest: <b>{hh(air.best.start)}–{hh(air.best.end)}</b> (AQI ~{air.best.avgAqi}). </>}
               {air.worst && <>Worst: <b>{hh(air.worst.start)}–{hh(air.worst.end)}</b> (AQI ~{air.worst.avgAqi}).</>}
             </p>
             <div className="chart" role="img" aria-label={`Hourly AQI forecast from ${air.hourly[0]?.aqi} to ${air.hourly.at(-1)?.aqi}`}>
-              {air.hourly.map((h) => {
+              {air.hourly.map((h, i) => {
                 const isBest = air.best && h.time >= air.best.start && h.time <= air.best.end;
                 const isWorst = air.worst && h.time >= air.worst.start && h.time <= air.worst.end;
                 return (
                   <div
                     key={h.time}
                     className={`bar${isBest ? " best" : ""}${isWorst ? " worst" : ""}`}
-                    style={{ height: `${(h.aqi / maxAqi) * 100}%`, background: CATEGORY_META[categoryFor(h.aqi)].color }}
+                    style={{ height: `${(h.aqi / maxAqi) * 100}%`, background: CATEGORY_META[categoryFor(h.aqi)].color, animationDelay: `${i * 18}ms` }}
                     title={`${hh(h.time)} — AQI ${h.aqi}`}
                   />
                 );
               })}
             </div>
             <div className="ticks" aria-hidden="true">
-              {air.hourly.map((h, i) => <span key={h.time}>{i % 3 === 0 ? hh(h.time).slice(0, 2) : ""}</span>)}
+              {air.hourly.map((h, i) => <span key={h.time} className="n">{i % 3 === 0 ? hh(h.time) : ""}</span>)}
             </div>
             <div className="legend">
-              <span><i style={{ background: "var(--good)" }} />Best window outlined</span>
-              <span><i style={{ border: "2px dashed var(--avoid)" }} />Worst window dashed</span>
+              <span><i style={{ background: "var(--good)" }} />Cleanest window</span>
+              <span><i style={{ background: "var(--avoid)" }} />Worst window</span>
             </div>
           </section>
         )}
 
         {air && (
           <section className="card" aria-labelledby="pf">
+            <span className="label">Your profile</span>
             <h2 id="pf">Tell us about your day</h2>
             <p className="sub">The plan adapts to who's at home and how you live. Nothing is stored.</p>
 
@@ -291,7 +300,7 @@ export default function Home() {
               </label>
               <span style={{ flex: 1 }} />
               <button className="btn primary" onClick={generatePlan} disabled={loadingPlan}>
-                {loadingPlan ? "Gemini is building your plan…" : "✨ Build my clean-air plan"}
+                {loadingPlan ? "Building your plan…" : "Build my clean-air plan →"}
               </button>
             </div>
           </section>
@@ -306,42 +315,42 @@ export default function Home() {
         )}
 
         {plan && (
-          <section ref={planRef} className="card" aria-labelledby="pl" style={{ display: "grid", gap: 22 }}>
+          <section ref={planRef} className="card plan" aria-labelledby="pl">
             <div>
               <div className="row" style={{ marginTop: 0, justifyContent: "space-between" }}>
-                <h2 id="pl">Your plan for today</h2>
+                <div><span className="label">Today&apos;s plan</span><h2 id="pl">Your clean-air plan</h2></div>
                 <span className="badge">{plan.source === "gemini" ? "Generated by Gemini" : "Rule-based fallback"}</span>
               </div>
               <p className="summary">{plan.summary}</p>
               <div className="totals" aria-label="Impact summary">
-                <div><b>{Math.round(totalCo2 * 10) / 10} kg</b>CO₂ saved / week with your swaps</div>
-                <div><b>−{bestIndoor}%</b>indoor PM2.5 with the top hack</div>
-                <div><b>{cigarettesEquivalent(air?.current.pm25 ?? 0)}</b>cigarettes/day avoided by staying protected</div>
+                <div><span className="n">{Math.round(totalCo2 * 10) / 10} kg</span>CO₂ saved per week with your swaps</div>
+                <div><span className="n">−{bestIndoor}%</span>indoor PM2.5 with the top hack</div>
+                <div><span className="n">{cigarettesEquivalent(air?.current.pm25 ?? 0)}</span>cigarettes a day you avoid by staying protected</div>
               </div>
             </div>
 
             <div>
-              <h2>Day planner</h2>
+              <h3 className="sec">Day planner</h3>
               <ol className="timeline">
                 {plan.dayPlan.map((d, i) => (
                   <li key={i} className={d.status}>
-                    <span className="t">{d.time}</span>
+                    <span className="t n">{d.time}</span>
                     <div>
                       <span className="a">{d.activity}</span>
-                      <span className={`pill ${d.status}`}>{d.status}</span>
                       <p>{d.advice}</p>
                     </div>
+                    <span className={`pill ${d.status}`}>{d.status}</span>
                   </li>
                 ))}
               </ol>
             </div>
 
             <div>
-              <h2>Indoor air hacks</h2>
+              <h3 className="sec">Indoor air hacks</h3>
               <div className="tiles">
                 {plan.indoorTips.map((t, i) => (
                   <article key={i} className="tile">
-                    <h3>{t.title}</h3>
+                    <h4>{t.title}</h4>
                     <p>{t.how}</p>
                     <div className="meter" role="meter" aria-valuenow={t.impactScore} aria-valuemin={0} aria-valuemax={100} aria-label="Impact">
                       <div style={{ width: `${t.impactScore}%` }} />
@@ -354,19 +363,19 @@ export default function Home() {
             </div>
 
             <div>
-              <h2>Low-emission swaps</h2>
+              <h3 className="sec">Low-emission swaps</h3>
               <div className="tiles">
                 {plan.swaps.map((s, i) => (
                   <article key={i} className="tile">
                     <div className="swap">
                       <span className="from">{s.from}</span>
-                      <span className="arrow" aria-hidden="true">→</span>
+                      <span aria-hidden="true">→</span>
                       <span className="to">{s.to}</span>
                     </div>
                     <p>{s.impact}</p>
                     <div className="nums">
-                      <div className="num"><b>{s.co2SavedKgPerWeek}</b><span>kg CO₂ / week</span></div>
-                      <div className="num"><b>{s.exposureCutPercent}%</b><span>less exposure</span></div>
+                      <div className="num"><span className="n">{s.co2SavedKgPerWeek}</span><span>kg CO₂ / week</span></div>
+                      <div className="num"><span className="n">{s.exposureCutPercent}%</span><span>less exposure</span></div>
                     </div>
                   </article>
                 ))}
@@ -375,11 +384,11 @@ export default function Home() {
 
             <div className="grid2">
               <div>
-                <h2>Health alerts</h2>
+                <h3 className="sec">Health alerts</h3>
                 <ul className="alerts">{plan.healthAlerts.map((a, i) => <li key={i}>{a}</li>)}</ul>
               </div>
               <div>
-                <h2>Community action</h2>
+                <h3 className="sec">Community action</h3>
                 <ul className="alerts">{plan.communityActions.map((a, i) => <li key={i}>{a}</li>)}</ul>
               </div>
             </div>
@@ -388,6 +397,7 @@ export default function Home() {
 
         {plan && (
           <section className="card chat" aria-labelledby="ch">
+            <span className="label">Assistant</span>
             <h2 id="ch">Ask SaafHawa</h2>
             <div className="suggest">
               {["Is it safe to take my kid to the park at 5pm?", "Which mask should I buy?", "Best indoor plants for this AQI?"].map((s) => (
