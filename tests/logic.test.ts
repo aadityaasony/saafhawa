@@ -61,3 +61,12 @@ describe("place ranking", () => {
     expect(r[1].name).toBe("Solano");
   });
 });
+
+import { guardReply, OFF_TOPIC_REPLY } from "@/lib/gemini";
+describe("chat scope guard", () => {
+  it("blocks code in replies", () => {
+    expect(guardReply("Sure!\n```python\nimport random\n```")).toBe(OFF_TOPIC_REPLY);
+    expect(guardReply("def play():\n  pass")).toBe(OFF_TOPIC_REPLY);
+  });
+  it("lets normal air advice through", () => expect(guardReply("Keep windows shut after 5 PM.")).toBe("Keep windows shut after 5 PM."));
+});
