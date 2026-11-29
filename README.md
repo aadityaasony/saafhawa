@@ -2,6 +2,8 @@
 
 **PromptWars Virtual — Challenge 6: Urban Air Quality Assistant**
 
+🔗 **Live demo:** https://saafhawa-one.vercel.app
+
 A GenAI-powered assistant that helps families and communities get through severe winter smog. It reads **live air quality for your location**, learns a little about **your household and lifestyle**, and uses **Google Gemini** to build a personalised plan of low-emission routines, indoor air hacks and sustainable swaps. It **quantifies the direct impact of every choice**.
 
 ## Features
@@ -40,7 +42,7 @@ Browser ──► /api/air   ──► Open-Meteo geocoding + air-quality + weat
 npm install
 cp .env.example .env.local   # add GEMINI_API_KEY from https://aistudio.google.com
 npm run dev
-npm test                     # 25 unit tests (vitest)
+npm test                     # 28 unit tests (vitest)
 ```
 
 ## Deploy
@@ -49,6 +51,6 @@ Import the repo on Vercel and set `GEMINI_API_KEY` as an environment variable. N
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · TypeScript · Google Gemini API · Open-Meteo Air Quality API · Vitest
+Next.js 16 (App Router) · React 19 · TypeScript · Google Gemini API · Open-Meteo Air Quality API · three.js · Vitest
 
 *Estimates are indicative and not medical advice.*
