@@ -2,7 +2,7 @@ import type { AirSnapshot, ChatMessage, Plan, Profile } from "./types";
 import { cigarettesEquivalent } from "./aqi";
 
 /** Tried in order; a 404/400 (retired or unsupported model) falls through to the next. */
-const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(
+const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"].filter(
   (m, i, a): m is string => Boolean(m) && a.indexOf(m) === i,
 );
 let workingModel: string | null = null; // remembered per warm instance
@@ -108,7 +108,7 @@ async function callModel(model: string, body: unknown, timeoutMs: number): Promi
 /** Lower thinking effort for speed; the shape differs by model generation. */
 function withThinking(model: string, body: any): any {
   const gc = { ...(body.generationConfig ?? {}) };
-  if (/^gemini-[3-9]/.test(model)) gc.thinkingConfig = { thinkingLevel: "low" };
+  if (/^gemini-[3-9]/.test(model)) gc.thinkingConfig = { thinkingLevel: "minimal" };
   else if (model.startsWith("gemini-2.5")) gc.thinkingConfig = { thinkingBudget: 0 };
   return { ...body, generationConfig: gc };
 }

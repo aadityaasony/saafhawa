@@ -20,6 +20,14 @@ const DEFAULT_PROFILE: Profile = {
 const QUICK_CITIES = ["Delhi", "Lucknow", "Kolkata", "Mumbai", "Bengaluru"];
 const hh = (iso: string) => iso.slice(11, 16);
 
+/** Minimal, safe markdown: **bold** and "* " bullets → React nodes (no HTML injection). */
+function renderBold(text: string) {
+  return text
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .split(/(\*\*[^*]+\*\*)/g)
+    .map((part, i) => (part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
+}
+
 export default function Home() {
   const [city, setCity] = useState("");
   const [air, setAir] = useState<AirSnapshot | null>(null);
@@ -405,7 +413,7 @@ export default function Home() {
               ))}
             </div>
             <div className="msgs" aria-live="polite">
-              {messages.map((m, i) => <div key={i} className={`msg ${m.role}`}>{m.text}</div>)}
+              {messages.map((m, i) => <div key={i} className={`msg ${m.role}`}>{renderBold(m.text)}</div>)}
               {chatBusy && <div className="msg model">Thinking…</div>}
             </div>
             <form className="chatform" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
