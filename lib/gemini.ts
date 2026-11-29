@@ -1,7 +1,11 @@
 import type { AirSnapshot, ChatMessage, Plan, Profile } from "./types";
 import { cigarettesEquivalent } from "./aqi";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+/** Tried in order; a 404/400 (retired or unsupported model) falls through to the next. */
+const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(
+  (m, i, a): m is string => Boolean(m) && a.indexOf(m) === i,
+);
+let workingModel: string | null = null; // remembered per warm instance
 const ENDPOINT = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 export const hasGemini = () => Boolean(process.env.GEMINI_API_KEY);
@@ -86,24 +90,38 @@ const PLAN_SCHEMA = {
   required: ["summary", "dayPlan", "indoorTips", "swaps", "healthAlerts", "communityActions"],
 };
 
-async function callGemini(body: unknown, timeoutMs = 25000): Promise<string> {
+async function callModel(model: string, body: unknown, timeoutMs: number): Promise<Response> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(ENDPOINT(MODEL), {
+    return await fetch(ENDPOINT(model), {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
-    if (!res.ok) throw new Error(`Gemini ${res.status}`);
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? "").join("") ?? "";
-    if (!text) throw new Error("Empty Gemini response");
-    return text;
   } finally {
     clearTimeout(t);
   }
+}
+
+async function callGemini(body: unknown, timeoutMs = 25000): Promise<string> {
+  const order = workingModel ? [workingModel, ...MODELS.filter((m) => m !== workingModel)] : MODELS;
+  let lastErr = "no model";
+  for (const model of order) {
+    const res = await callModel(model, body, timeoutMs);
+    if (res.status === 404 || res.status === 400) {
+      lastErr = `${model} ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      continue;
+    }
+    if (!res.ok) throw new Error(`Gemini ${model} ${res.status}`);
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? "").join("") ?? "";
+    if (!text) throw new Error("Empty Gemini response");
+    workingModel = model;
+    return text;
+  }
+  throw new Error(`All Gemini models failed — ${lastErr}`);
 }
 
 const clamp = (n: unknown, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number(n) || 0));
@@ -122,7 +140,7 @@ Create today's personalised clean-air plan in ${p.language}${p.language === "Hin
   const text = await callGemini({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.4, responseMimeType: "application/json", responseSchema: PLAN_SCHEMA, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { temperature: 0.4, responseMimeType: "application/json", responseSchema: PLAN_SCHEMA },
   });
 
   const j = JSON.parse(text);
@@ -148,6 +166,6 @@ ${contextBlock(air, p)}`;
   return callGemini({
     systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
-    generationConfig: { temperature: 0.5, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
+    generationConfig: { temperature: 0.5, maxOutputTokens: 2048 },
   });
 }
