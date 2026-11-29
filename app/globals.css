@@ -125,7 +125,8 @@ body {
 @keyframes pop2 { from { opacity: 0; transform: translateY(-4px); } }
 .combo-list li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 10px 10px; border-radius: 8px; cursor: pointer; color: #fff; }
 .combo-list li.on { background: #ffffff14; }
-.combo-list .flag { font-size: 1.1rem; }
+.combo-list .flag { font-size: 0.66rem; font-weight: 700; letter-spacing: .06em; text-align: center; padding: 4px 0; border-radius: 5px; border: 1px solid #ffffff26; color: #ffffffb3; }
+.combo-list li.on .flag { border-color: var(--aqi); color: #fff; }
 .combo-list .pl { display: grid; line-height: 1.25; }
 .combo-list .pl b { font-weight: 600; }
 .combo-list .pl small { color: #ffffff8c; font-size: 0.8rem; }

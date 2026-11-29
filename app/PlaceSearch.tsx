@@ -13,9 +13,6 @@ export interface PlaceHit {
   kind: string;
 }
 
-const flag = (cc: string) =>
-  cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🌐";
-
 const kindLabel = (k: string) =>
   k === "PPLC" ? "Capital" : k.startsWith("PPLA") ? "City" : k.startsWith("PPL") ? "Town" : k.startsWith("ADM") ? "Region" : "Place";
 
@@ -138,7 +135,7 @@ export default function PlaceSearch({
                   pick(h);
                 }}
               >
-                <span className="flag" aria-hidden="true">{flag(h.countryCode)}</span>
+                <span className="flag" aria-hidden="true">{h.countryCode || "—"}</span>
                 <span className="pl">
                   <b>{h.name}</b>
                   <small>{h.region}</small>
