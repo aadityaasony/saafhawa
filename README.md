@@ -23,7 +23,7 @@ A GenAI-powered assistant that helps families and communities get through severe
 ```
 Browser ──► /api/air   ──► Open-Meteo geocoding + air-quality + weather
         │                 └─► NAQI computation, best/worst windows (lib/aqi.ts)
-        ├─► /api/plan  ──► Gemini 2.5 Flash (structured JSON schema)
+        ├─► /api/plan  ──► Gemini 3.5 Flash (structured JSON schema)
         │                 └─► falls back to deterministic rules (lib/fallback.ts)
         └─► /api/chat  ──► Gemini with live context in system instruction
 ```

@@ -3,7 +3,7 @@ import { geminiChat, hasGemini } from "@/lib/gemini";
 import { clientKey, rateLimit } from "@/lib/ratelimit";
 import { sanitizeAir, sanitizeMessages, sanitizeProfile } from "@/lib/validate";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   if (!rateLimit(`chat:${clientKey(req)}`, 20)) {

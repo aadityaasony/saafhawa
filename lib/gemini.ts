@@ -105,18 +105,27 @@ async function callModel(model: string, body: unknown, timeoutMs: number): Promi
   }
 }
 
-async function callGemini(body: unknown, timeoutMs = 25000): Promise<string> {
+/** Lower thinking effort for speed; the shape differs by model generation. */
+function withThinking(model: string, body: any): any {
+  const gc = { ...(body.generationConfig ?? {}) };
+  if (/^gemini-[3-9]/.test(model)) gc.thinkingConfig = { thinkingLevel: "low" };
+  else if (model.startsWith("gemini-2.5")) gc.thinkingConfig = { thinkingBudget: 0 };
+  return { ...body, generationConfig: gc };
+}
+
+async function callGemini(body: any, timeoutMs = 45000): Promise<string> {
   const order = workingModel ? [workingModel, ...MODELS.filter((m) => m !== workingModel)] : MODELS;
   let lastErr = "no model";
   for (const model of order) {
-    const res = await callModel(model, body, timeoutMs);
+    let res = await callModel(model, withThinking(model, body), timeoutMs);
+    if (res.status === 400) res = await callModel(model, body, timeoutMs); // thinking option unsupported
     if (res.status === 404 || res.status === 400) {
       lastErr = `${model} ${res.status}: ${(await res.text()).slice(0, 200)}`;
       continue;
     }
     if (!res.ok) throw new Error(`Gemini ${model} ${res.status}`);
     const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? "").join("") ?? "";
+    const text = data?.candidates?.[0]?.content?.parts?.map((x: any) => (x.thought ? "" : x.text ?? "")).join("") ?? "";
     if (!text) throw new Error("Empty Gemini response");
     workingModel = model;
     return text;
